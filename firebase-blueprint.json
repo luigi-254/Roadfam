@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Driver or Mechanic account information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["driver", "mechanic", "tor_driver"] },
+        "status": { "type": "string", "enum": ["online", "offline", "busy"] },
+        "currentLocation": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          },
+          "required": ["lat", "lng"]
+        },
+        "rating": { "type": "number" },
+        "totalJobs": { "type": "number" },
+        "vehicle": {
+          "type": "object",
+          "properties": {
+            "make": { "type": "string" },
+            "model": { "type": "string" },
+            "year": { "type": "string" },
+            "plate": { "type": "string" },
+            "photoUrl": { "type": "string" }
+          },
+          "required": ["make", "model", "year", "plate"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt"]
+    },
+    "AssistanceRequest": {
+      "title": "Roadside Assistance Request",
+      "description": "Represents a single emergency or mechanical failure incident",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "driverId": { "type": "string" },
+        "mechanicId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "en_route", "in_progress", "completed", "cancelled"] },
+        "category": { "type": "string", "enum": ["engine", "tire", "accident", "battery", "fuel", "other"] },
+        "description": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          },
+          "required": ["lat", "lng"]
+        },
+        "mediaUrls": { "type": "array", "items": { "type": "string" } },
+        "estimatedEta": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driverId", "status", "category", "location", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "A message sent within a request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles for driver and mechanics"
+    },
+    "/requests/{requestId}": {
+      "schema": "AssistanceRequest",
+      "description": "Emergency and assistance requests"
+    },
+    "/requests/{requestId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat log for a specific request"
+    }
+  }
+}

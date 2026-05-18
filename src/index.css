@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  
+  --color-high-bg: #0A0A0C;
+  --color-high-surface: #151619;
+  --color-high-border: #2D2F36;
+  --color-high-accent: #FF6B00;
+  --color-high-text-p: #FFFFFF;
+  --color-high-text-s: #8E9299;
+  --color-high-success: #00E676;
+}
+
+@layer base {
+  body {
+    @apply bg-high-bg text-high-text-p font-sans h-screen overflow-hidden antialiased;
+    touch-action: manipulation;
+  }
+}
+
+.high-mobile-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.high-mobile-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.high-status-pill {
+  @apply bg-[rgba(0,230,118,0.1)] text-high-success border border-[rgba(0,230,118,0.2)] px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-2;
+}
+
+.high-status-pill::before {
+  content: '';
+  @apply w-2 h-2 bg-high-success rounded-full inline-block;
+}
+
+.high-section-header {
+  @apply p-4 border-b border-high-border text-[11px] uppercase tracking-wider text-high-text-s font-bold flex justify-between items-center;
+}
+
+.high-incident-card {
+  @apply p-4 border-b border-high-border cursor-pointer transition-colors hover:bg-white/5;
+}
+
+.high-incident-card.active {
+  @apply bg-[rgba(255,107,0,0.1)] border-l-4 border-high-accent;
+}
+
+.high-incident-id {
+  @apply font-mono text-xs text-high-accent mb-1;
+}
+
+.high-stat-grid {
+  @apply grid grid-cols-2 gap-[1px] bg-high-border;
+}
+
+.high-stat-box {
+  @apply bg-high-surface p-5 text-center;
+}
+
+.high-stat-val {
+  @apply text-2xl font-bold mb-1 font-mono;
+}
+
+.high-stat-label {
+  @apply text-[10px] text-high-text-s uppercase tracking-wider;
+}

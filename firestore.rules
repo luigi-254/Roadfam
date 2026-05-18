@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { return isSignedIn() && request.auth.token.email.lower() in ['pruittsarah03@gmail.com', 'wildhommy@gmail.com', 'jkemboi744@gmail.com']; }
+    function isVerified() { return isSignedIn(); }
+    function isValidId(id) { return id is string && id.size() <= 128; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+
+    // --- User Validation ---
+    function isValidVehicle(vehicle) {
+      return vehicle.make is string && vehicle.make.size() > 0 && vehicle.make.size() < 50 &&
+             vehicle.model is string && vehicle.model.size() > 0 && vehicle.model.size() < 50 &&
+             vehicle.year is string && vehicle.year.size() == 4 &&
+             vehicle.plate is string && vehicle.plate.size() > 0 && vehicle.plate.size() < 20 &&
+             (!vehicle.keys().hasAll(['photoUrl']) || (vehicle.photoUrl is string && vehicle.photoUrl.size() < 1048576));
+    }
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.role in ['driver', 'mechanic', 'tor_driver'] &&
+             data.status in ['online', 'offline', 'busy'] &&
+             (!data.keys().hasAny(['rating', 'totalJobs']) || (data.rating is number && data.totalJobs is number)) &&
+             (!data.keys().hasAny(['vehicle']) || isValidVehicle(data.vehicle));
+    }
+
+    // --- Request Validation ---
+    function isValidRequest(data) {
+      return data.driverId == request.auth.uid &&
+             data.status in ['pending', 'accepted', 'en_route', 'in_progress', 'completed', 'cancelled'] &&
+             data.category in ['engine', 'tire', 'accident', 'battery', 'fuel', 'other'] &&
+             data.location is map &&
+             data.location.lat is number && data.location.lng is number &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time &&
+             data.description is string && data.description.size() <= 5000;
+    }
+
+    // --- Collections ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); 
+      allow create: if (isOwner(userId) || isAdmin()) && isVerified() && isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if (isOwner(userId) || isAdmin()) && isVerified() && 
+                    (isAdmin() || (
+                      incoming().role == existing().role && // Immutable role
+                      incoming().uid == existing().uid &&
+                      incoming().email == existing().email
+                    )) &&
+                    incoming().updatedAt == request.time &&
+                    (
+                      isAdmin() || (
+                        // Action: Update Profile Data
+                        incoming().diff(existing()).affectedKeys().hasOnly(['currentLocation', 'status', 'updatedAt', 'totalJobs', 'rating', 'vehicle']) &&
+                        (!incoming().keys().hasAny(['vehicle']) || isValidVehicle(incoming().vehicle))
+                      )
+                    );
+      allow delete: if isAdmin();
+    }
+
+    match /requests/{requestId} {
+      function canViewRequest() {
+        return isAdmin() || (isSignedIn() && (
+          resource.data.driverId == request.auth.uid || 
+          resource.data.mechanicId == request.auth.uid ||
+          resource.data.status == 'pending'
+        ));
+      }
+
+      allow get: if canViewRequest();
+      allow list: if isAdmin() || (isSignedIn() && (
+        resource.data.driverId == request.auth.uid || 
+        resource.data.mechanicId == request.auth.uid ||
+        resource.data.status == 'pending'
+      ));
+      
+      allow create: if isVerified() && isValidId(requestId) && isValidRequest(incoming());
+      
+      allow update: if isVerified() && (
+        isAdmin() ||
+        // Action: Mechanic Accepts
+        (existing().status == 'pending' && 
+         incoming().status == 'accepted' && 
+         incoming().mechanicId == request.auth.uid &&
+         incoming().updatedAt == request.time &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mechanicId', 'updatedAt'])) ||
+        
+        // Action: Driver/Mechanic Updates Status (en_route, in_progress, completed)
+        (isSignedIn() && 
+         (existing().driverId == request.auth.uid || existing().mechanicId == request.auth.uid) &&
+         incoming().status != 'pending' &&
+         incoming().status != existing().status &&
+         incoming().updatedAt == request.time &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'estimatedEta']))
+      );
+
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        function canInteract() {
+          return isAdmin() || (isSignedIn() && (
+            get(/databases/$(database)/documents/requests/$(requestId)).data.driverId == request.auth.uid ||
+            get(/databases/$(database)/documents/requests/$(requestId)).data.mechanicId == request.auth.uid
+          ));
+        }
+        allow read: if canInteract();
+        allow create: if canInteract() && 
+                      incoming().senderId == request.auth.uid &&
+                      incoming().text is string && incoming().text.size() > 0 && 
+                      incoming().createdAt == request.time;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
